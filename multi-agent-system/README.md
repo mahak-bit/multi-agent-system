@@ -62,6 +62,47 @@ Add `--verbose` to watch each agent's output as it moves through the pipeline:
 python main.py "Write a short pitch for a coffee subscription startup" --verbose
 ```
 
+## Web app
+
+The same pipeline is also exposed over HTTP via a small Flask app (`api/index.py`) with a
+one-page UI, deployable on Vercel as a Python serverless function.
+
+Run it locally:
+
+```bash
+pip install -r requirements.txt
+flask --app api.index run --debug
+```
+
+Then open `http://127.0.0.1:5000`, or call it directly:
+
+```bash
+curl -X POST http://127.0.0.1:5000/api/run \
+  -H "Content-Type: application/json" \
+  -d '{"task": "Explain why the sky is blue in a way a 10-year-old would understand"}'
+```
+
+### Deploying to Vercel
+
+1. Import this repo in Vercel (or run `vercel` from the `multi-agent-system/` directory).
+2. In the project's Environment Variables, set `ANTHROPIC_API_KEY` to your key.
+3. Deploy — `vercel.json` points Vercel at `api/index.py` via `@vercel/python`.
+
+Each request runs the full Researcher → Writer → Reviewer pipeline (up to 5 sequential
+Claude calls when a revision round is needed), so it can take a while; the deployed
+function is configured for a longer execution window to accommodate that.
+
+## Testing
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+Tests mock every Claude API call, so no `ANTHROPIC_API_KEY` is required to run them —
+they cover the reviewer's verdict parsing, the orchestrator's revision loop, and the
+Flask API's request handling.
+
 ## Project structure
 
 ```
@@ -73,8 +114,13 @@ multi-agent-system/
 │   ├── writer.py          # drafts the response
 │   ├── reviewer.py        # critiques and approves/rejects
 │   └── orchestrator.py    # sequences the agents, handles revision loop
+├── api/
+│   └── index.py             # Flask app (CLI pipeline over HTTP, Vercel entry point)
+├── tests/                    # pytest suite, all Claude calls mocked
 ├── main.py                 # CLI entry point
+├── vercel.json
 ├── requirements.txt
+├── requirements-dev.txt
 ├── .env.example
 └── README.md
 ```
